@@ -5,7 +5,7 @@
 <title>Christmas Quick Draw | Rohan's Web</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+
 <style>
 :root{--green:#087d43;--deep:#064c32;--red:#e53935;--gold:#ffd447;--ink:#17352b;--paper:#fffdf7}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Nunito,Arial,sans-serif;background:#078344;color:white}
@@ -55,7 +55,11 @@ button{font:900 16px Nunito;border:0;cursor:pointer;touch-action:manipulation}.p
 <section class="screen active" id="intro">
  <div class="intro-card">
   <div class="intro-art"><img src="assets/splashscreen-image.svg" alt="Christmas Quick Draw illustration"></div>
-  <div class="intro-copy"><h1>Christmas<br><span style="color:#ffd447">Quick Draw!</span></h1><p>Can you sketch festive things before Robby the drawing robot figures them out? Draw fast, make it clear, and see what the machine thinks!</p><button class="primary" id="start">LET'S DRAW</button><div class="small-note">5 festive rounds · 20 seconds each · Works with mouse, pen or touch</div></div>
+  <div class="intro-copy"><h1>Christmas<br><span style="color:#ffd447">Quick Draw!</span></h1><p>Can you sketch festive things before Robby the drawing robot figures them out? Draw fast, make it clear, and see what the machine thinks!</p><button class="primary" id="start">LET'S DRAW</button>
+<div style="margin:18px auto 0;max-width:390px;text-align:left;background:#003e2d66;padding:14px;border:1px solid #ffffff55;border-radius:14px">
+<label for="apiKey" style="display:block;font-weight:900;margin-bottom:7px">Google recognition API key</label>
+<div style="display:flex;gap:7px"><input id="apiKey" type="password" autocomplete="off" placeholder="Paste your own API key" style="min-width:0;flex:1;padding:10px;border-radius:9px;border:0;font:14px Nunito"><button id="saveApiKey" style="background:#ffd447;color:#533d00;border-radius:9px;padding:9px 12px">SAVE</button></div>
+<div id="keyStatus" style="font-size:12px;margin-top:7px;opacity:.9">Your key is stored only in this browser, not in GitHub.</div></div><div class="small-note">5 festive rounds · 20 seconds each · Works with mouse, pen or touch</div></div>
  </div>
 </section>
 <section class="screen" id="game">
@@ -72,29 +76,57 @@ button{font:900 16px Nunito;border:0;cursor:pointer;touch-action:manipulation}.p
 <script>
 (()=> {
 const $=id=>document.getElementById(id);
-const prompts=[{name:"Christmas tree",labels:["tree"]},{name:"Snowman",labels:["snowman"]},{name:"Candy cane",labels:["candy","line"]},{name:"Christmas stocking",labels:["sock"]},{name:"Christmas star",labels:["star"]},{name:"Present",labels:["gift","square"]},{name:"Reindeer",labels:["deer"]},{name:"Gingerbread person",labels:["person"]},{name:"Christmas wreath",labels:["circle"]},{name:"Santa hat",labels:["hat"]},{name:"Christmas bauble",labels:["circle"]},{name:"Sleigh",labels:["airplane","car"]}];
+const prompts=[{name:"Christmas tree",apiWord:"tree"},{name:"Snowman",apiWord:"snowman"},{name:"Candy cane",apiWord:"candy cane"},{name:"Christmas stocking",apiWord:"stocking"},{name:"Christmas star",apiWord:"star"},{name:"Present",apiWord:"present"},{name:"Reindeer",apiWord:"reindeer"},{name:"Gingerbread person",apiWord:"gingerbread man"},{name:"Christmas wreath",apiWord:"wreath"},{name:"Santa hat",apiWord:"Santa"},{name:"Christmas bauble",apiWord:"ornament"},{name:"Sleigh",apiWord:"sleigh"}];
 const MODEL_URL="https://cdn.jsdelivr.net/gh/yining1023/doodleNet@master/model-tfjs/model.json";
 const LABEL_URL="https://cdn.jsdelivr.net/gh/yining1023/doodleNet@master/model-tfjs/class_names.txt";
-let model=null,labels=[],round=0,remaining=20,tick=null,predictTick=null,strokes=[],activeStroke=null,history=[],roundResults=[],isDrawing=false,tool="pen",lastGuess="",lastGuessAt=0,canvas=$("draw"),ctx=canvas.getContext("2d");
+let round=0,remaining=20,tick=null,predictTick=null,strokes=[],activeStroke=null,history=[],roundResults=[],isDrawing=false,tool="pen",lastGuess="",lastGuessAt=0,lastStrokeAt=0,recognitionBusy=false,canvas=$("draw"),ctx=canvas.getContext("2d");
 function screen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active")}
 function resize(){const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);ctx.lineCap="round";ctx.lineJoin="round";if(old.width&&old.height)ctx.drawImage(old,0,0,old.width,old.height,0,0,r.width,r.height);drawAll()}
 function drawAll(){const r=canvas.getBoundingClientRect();ctx.clearRect(0,0,r.width,r.height);ctx.lineCap="round";ctx.lineJoin="round";for(const s of strokes){if(s.points.length<2)continue;ctx.beginPath();ctx.strokeStyle=s.color;ctx.lineWidth=s.width;ctx.moveTo(s.points[0].x,s.points[0].y);for(let i=1;i<s.points.length;i++)ctx.lineTo(s.points[i].x,s.points[i].y);ctx.stroke()}}
 function point(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
-canvas.addEventListener("pointerdown",e=>{if(!$("game").classList.contains("active"))return;isDrawing=true;canvas.setPointerCapture(e.pointerId);const p=point(e);activeStroke={color:tool==="eraser"?"#fffefa":"#182b27",width:tool==="eraser"?30:5,points:[p]};strokes.push(activeStroke);drawAll()});
-canvas.addEventListener("pointermove",e=>{if(!isDrawing||!activeStroke)return;activeStroke.points.push(point(e));drawAll()});
-function endStroke(){if(!isDrawing)return;isDrawing=false;activeStroke=null}
+canvas.addEventListener("pointerdown",e=>{if(!$("game").classList.contains("active"))return;isDrawing=true;canvas.setPointerCapture(e.pointerId);const p=point(e);activeStroke={color:tool==="eraser"?"#fffefa":"#182b27",width:tool==="eraser"?30:5,points:[{...p,t:performance.now()}]};strokes.push(activeStroke);drawAll()});
+canvas.addEventListener("pointermove",e=>{if(!isDrawing||!activeStroke)return;activeStroke.points.push({...point(e),t:performance.now()});lastStrokeAt=Date.now();drawAll()});
+function endStroke(){if(!isDrawing)return;isDrawing=false;activeStroke=null;lastStrokeAt=Date.now()}
 canvas.addEventListener("pointerup",endStroke);canvas.addEventListener("pointercancel",endStroke);
 function clearBoard(){strokes=[];drawAll();lastGuess="";$("bubble").innerHTML="ROBBY IS READY<strong>Draw something!</strong>"}
 function setTool(t){tool=t;$("pen").classList.toggle("selected",t==="pen");$("eraser").classList.toggle("selected",t==="eraser")}
 $("pen").onclick=()=>setTool("pen");$("eraser").onclick=()=>setTool("eraser");$("clear").onclick=clearBoard;
-function toTensor(){const small=document.createElement("canvas");small.width=28;small.height=28;const sctx=small.getContext("2d");const r=canvas.getBoundingClientRect();const temp=document.createElement("canvas");temp.width=canvas.width;temp.height=canvas.height;temp.getContext("2d").drawImage(canvas,0,0);sctx.fillStyle="#fff";sctx.fillRect(0,0,28,28);const ratio=Math.min(24/r.width,24/r.height);const w=r.width*ratio,h=r.height*ratio;sctx.drawImage(temp,0,0,canvas.width,canvas.height,(28-w)/2,(28-h)/2,w,h);const data=sctx.getImageData(0,0,28,28).data;const values=new Float32Array(784);for(let i=0;i<784;i++){const lum=(data[i*4]+data[i*4+1]+data[i*4+2])/3;values[i]=(255-lum)/255}return tf.tensor4d(values,[1,28,28,1])}
-async function predict(){if(!model||!strokes.length||isDrawing)return;try{const input=toTensor();const output=model.predict(input);const vals=await output.data();input.dispose();output.dispose();const top=Array.from(vals).map((v,i)=>({label:labels[i]||"",score:v})).sort((a,b)=>b.score-a.score).slice(0,5);const now=Date.now();if(top[0]&&now-lastGuessAt>850&&top[0].label!==lastGuess){lastGuess=top[0].label;lastGuessAt=now;$("bubble").innerHTML='I THINK I SEE...<strong>'+escapeHtml(top[0].label)+'</strong>';$("elfMessage").textContent="Robby's thinking! Keep adding details if it hasn't guessed."; }const target=prompts[round];if(top.some(g=>target.labels.some(k=>g.label.toLowerCase().includes(k))&&g.score>.18)){$("bubble").innerHTML='THAT LOOKS LIKE...<strong>'+escapeHtml(target.name)+'!</strong>';$("elfMessage").textContent="You did it! Robby recognised your drawing!";}}catch(e){console.warn("Recognition:",e)}}
+const RECOGNITION_URL="https://handwriting.googleapis.com/v1beta1/labeledInks:recognizeInks";
+function savedKey(){return localStorage.getItem("rw_quickdraw_google_key")||""}
+function setKeyStatus(message){$("keyStatus").textContent=message}
+$("apiKey").value=savedKey();
+if(savedKey())setKeyStatus("Key saved in this browser. Google stroke recognition selected.");
+$("saveApiKey").onclick=()=>{const key=$("apiKey").value.trim();if(!key){localStorage.removeItem("rw_quickdraw_google_key");setKeyStatus("Key cleared.");return}localStorage.setItem("rw_quickdraw_google_key",key);setKeyStatus("Key saved in this browser only; it is not in GitHub.");};
+function parseCandidates(data){
+ const result=data&&data.results&&data.results[0];
+ if(!result||!Array.isArray(result.candidates))throw Error("Google returned no recognition candidates.");
+ return result.candidates.map(item=>{let word=item.label||"";if(item.language==="santaquickdraw-ink"){try{word=JSON.parse(word)[0]||word}catch(_){}}return {word:String(word),score:Number(item.score)}}).filter(x=>x.word).sort((a,b)=>a.score-b.score);
+}
+async function predict(){
+ if(recognitionBusy||!strokes.length||isDrawing||Date.now()-lastStrokeAt<500)return;
+ const key=savedKey();if(!key){$("bubble").innerHTML='ROBBY NEEDS A KEY<strong>Add your Google API key</strong>';return}
+ if(strokes.reduce((n,s)=>n+s.points.length,0)<8)return;
+ recognitionBusy=true;
+ try{
+  const width=Math.round(canvas.getBoundingClientRect().width),height=Math.round(canvas.getBoundingClientRect().height);
+  const ink={context:{writing_area:{width,height}},strokes:strokes.filter(s=>s.points.length).map(s=>({points:s.points.map(p=>({x:Math.round(p.x),y:Math.round(p.y),t:(p.t/1000).toFixed(9)+"s"}))}))};
+  const request={recognizer_name:"recognizers/santaquickdraw",inks:[ink],request_options:{allow_retain_log:false},client_info:{browser_info:{user_agent:navigator.userAgent},app_version:1}};
+  const response=await fetch(RECOGNITION_URL+"?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(data.error&&data.error.message?data.error.message:"Google recognition returned HTTP "+response.status);
+  const guesses=parseCandidates(data).filter(g=>g.score<4).slice(0,5);if(!guesses.length)return;
+  const best=guesses[0],now=Date.now();
+  if(now-lastGuessAt>800){lastGuess=best.word;lastGuessAt=now;$("bubble").innerHTML='ROBBY THINKS IT IS...<strong>'+escapeHtml(best.word)+'</strong>';$("elfMessage").textContent="Robby is analysing your actual pen strokes. Add details if it needs more clues."}
+  if(guesses.some(g=>g.word.toLowerCase()===prompts[round].apiWord.toLowerCase())){$("bubble").innerHTML='THAT LOOKS LIKE...<strong>'+escapeHtml(prompts[round].name)+'!</strong>';$("elfMessage").textContent="You did it! Robby recognised your drawing!"}
+ }catch(e){console.warn("Google stroke recognition:",e);const msg=String(e.message||e);$("bubble").innerHTML='ROBBY CANNOT CONNECT<strong>'+escapeHtml(msg.slice(0,90))+'</strong>';setKeyStatus("Recognition failed: "+msg.slice(0,180)+" Check that the API is enabled and the key is authorised.");}
+ finally{recognitionBusy=false}
+}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function startRound(){clearInterval(tick);clearInterval(predictTick);clearBoard();remaining=20;const p=prompts[round%prompts.length];$("prompt").textContent=p.name;$("roundLabel").textContent="ROUND "+(round+1)+" / 5";$("timer").textContent=remaining;$("timer").classList.remove("low");$("bubble").innerHTML='ROBBY IS READY<strong>Draw something!</strong>';$("elfMessage").textContent="You have 20 seconds. Make it nice and clear!";screen("game");requestAnimationFrame(resize);tick=setInterval(()=>{remaining--;$("timer").textContent=remaining;if(remaining<=5)$("timer").classList.add("low");if(remaining<=0)finishRound()},1000);predictTick=setInterval(predict,1100)}
 function finishRound(){clearInterval(tick);clearInterval(predictTick);const p=prompts[round%prompts.length];const recognized=$("bubble").textContent.toLowerCase().includes(p.name.toLowerCase());const copy=document.createElement("canvas");copy.width=canvas.width;copy.height=canvas.height;copy.getContext("2d").drawImage(canvas,0,0);roundResults.push({name:p.name,recognized,image:copy.toDataURL()});if(round<4){round++;$("bubble").innerHTML=recognized?'NICE WORK!<strong>Recognised!</strong>':'TIME IS UP!<strong>Next drawing!</strong>';setTimeout(startRound,1300)}else showResults()}
 function showResults(){screen("result");const wins=roundResults.filter(r=>r.recognized).length;$("resultTitle").textContent=wins===5?"Drawing superstar!":wins>=3?"Great festive drawing!":wins?"Keep practising!":"Artist in training!";$("resultText").textContent="Robby recognised "+wins+" out of 5 drawings. Tap any drawing to take a closer look.";const gallery=$("gallery");gallery.innerHTML="";roundResults.forEach(r=>{const card=document.createElement("div");card.innerHTML='<canvas class="drawing-thumb"></canvas><div style="font-weight:900;margin-top:5px">'+escapeHtml(r.name)+'</div><div style="font-size:12px;color:'+(r.recognized?'#07834b':'#b84a32')+'">'+(r.recognized?'Recognised':'Not recognised')+'</div>';const c=card.querySelector("canvas"),im=new Image();im.onload=()=>{const x=c.getContext("2d");x.fillStyle="#fffefa";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height)};im.src=r.image;card.style.cursor="pointer";card.onclick=()=>{const w=window.open();if(w)w.document.write('<title>'+escapeHtml(r.name)+'</title><img style="max-width:95vw;max-height:90vh" src="'+r.image+'">')};gallery.append(card)})}
 $("start").onclick=()=>{round=0;roundResults=[];startRound()};$("again").onclick=()=>{round=0;roundResults=[];startRound()};
-async function boot(){try{const [m,l]=await Promise.all([tf.loadLayersModel(MODEL_URL),fetch(LABEL_URL).then(r=>{if(!r.ok)throw Error("Labels unavailable");return r.text()})]);model=m;labels=l.split(/\r?\n/).map(s=>s.trim());$("loading").classList.add("hidden");}catch(e){console.error(e);$("loading").innerHTML='The drawing robot could not load.<br><small style="font:14px Nunito">Check your internet connection and refresh.</small>'}}
+function boot(){$("loading").classList.add("hidden")}
 window.addEventListener("resize",()=>{if($("game").classList.contains("active"))resize()});boot();
 })();
 </script>
