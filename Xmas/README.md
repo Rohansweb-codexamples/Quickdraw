@@ -1,26 +1,24 @@
-# Christmas Quick, Draw!
+# Christmas Quick Draw — Rohan's Web
 
-A festive drawing game for Rohans Web.
+A standalone Christmas drawing game inspired by the structure and interaction design of Google Santa Tracker's Speed Sketch scene.
 
-## Recognition technology
+## Run it
+Open `index.html` from a web server (GitHub Pages works). TensorFlow.js and the DoodleNet model/labels load from public CDNs, so an internet connection is required.
 
-- Uses TensorFlow.js in the browser.
-- Loads the 345-category DoodleNet TensorFlow.js model, a community model trained using Google's Quick, Draw! dataset.
-- Uses Google's public Quick, Draw! drawing dataset as the source of the model's training examples. Dataset information: https://github.com/googlecreativelab/quickdraw-dataset
-- Model project and model files: https://github.com/yining1023/doodleNet
+## Included
+- Splash screen, helper elf, Robby drawing robot, speech bubble, whiteboard, drawing tools, timed rounds and results gallery.
+- Festive drawing prompts, mouse/touch/stylus support and responsive layouts.
+- Browser-side recognition using DoodleNet, a TensorFlow.js model trained on the Google Quick, Draw! dataset.
 
-**Important:** this is not Google's private live Quick, Draw! game engine or a Google-hosted recognition API. It is a separate TensorFlow.js model trained on Google's public Quick, Draw! data. The model is downloaded from the upstream project when the game opens. Drawings are processed locally in the browser and are not uploaded by this game.
+## Recognition
+DoodleNet predicts from the 345 Quick, Draw! categories. Some Christmas prompts use the closest supported category (for example, stocking → sock and bauble/wreath → circle). Recognition is approximate and is not Google's private production Quick, Draw! engine.
 
-## Play
+## Attribution
+This is an unofficial Rohan's Web adaptation. The selected SVG illustrations in `assets/` and the Speed Sketch visual direction are from Google's Santa Tracker Speed Sketch folder:
+https://github.com/google/santa-tracker-web/tree/main/static/scenes/speedsketch
 
-Open `index.html` in a web server or publish the repository with GitHub Pages. The game lives at:
+Google Santa Tracker is licensed under Apache License 2.0. See:
+https://github.com/google/santa-tracker-web/blob/main/LICENSE
 
-`https://<your-github-pages-domain>/Quickdraw/Xmas/`
-
-The model needs an internet connection on first load. TensorFlow.js and the model are loaded from public CDNs.
-
-## Credits
-
-- Google Creative Lab — Quick, Draw! dataset (50 million drawings, 345 categories). Dataset license: CC BY 4.0.
-- yining1023 — DoodleNet model trained on the Quick, Draw! dataset.
-- TensorFlow.js — in-browser machine learning runtime.
+DoodleNet: https://github.com/yining1023/doodleNet
+Google Quick, Draw! dataset: https://github.com/googlecreativelab/quickdraw-dataset
