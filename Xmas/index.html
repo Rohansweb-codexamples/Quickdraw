@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f28a24">
+<title>Christmas Quick, Draw! — Rohans Web</title>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<style>
+:root{--orange:#f28a24;--orange2:#ffb347;--red:#d94b3d;--green:#164b3b;--ink:#17231e;--cream:#fff8ed;--muted:#7b776d;--line:#eadfce}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:radial-gradient(circle at 12% 5%,#ffc36e 0,transparent 28%),linear-gradient(135deg,#f28a24,#ffd08b 58%,#f5a04b)}
+body{min-height:100vh;padding:22px;display:flex;justify-content:center;align-items:center}
+.app{width:min(1120px,100%);background:var(--cream);border:1px solid #fff2df;border-radius:28px;overflow:hidden;box-shadow:0 24px 80px #783c1533}
+.top{display:flex;align-items:center;justify-content:space-between;padding:19px 25px;background:var(--green);color:#fff}
+.brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:-.5px}.brand-mark{width:38px;height:38px;border-radius:12px;background:var(--orange);display:grid;place-items:center;color:#1d2b23;font-size:21px}.brand small{display:block;font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#c8dfd2;font-weight:700;margin-top:2px}
+.pill{border:1px solid #ffffff40;border-radius:999px;padding:8px 12px;font-size:12px;color:#e7f3eb}
+main{padding:clamp(18px,3vw,34px)}.intro{text-align:center;margin:0 auto 23px;max-width:650px}.eyebrow{color:#bd6520;font-weight:850;letter-spacing:2.4px;text-transform:uppercase;font-size:11px}.intro h1{font-size:clamp(30px,5vw,48px);line-height:1.02;letter-spacing:-2px;margin:8px 0;color:#173d30}.intro p{margin:9px 0 0;color:var(--muted);font-size:14px}
+.game{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(270px,.75fr);gap:18px;align-items:stretch}
+.draw-panel,.side-panel{background:#fff;border:1px solid var(--line);border-radius:20px;padding:17px}
+.draw-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px}.draw-head strong{font-size:14px}.timer{font-variant-numeric:tabular-nums;font-weight:900;color:var(--red);font-size:21px}
+.canvas-wrap{position:relative;background:#fffdf9;border:2px dashed #e6d8c4;border-radius:15px;overflow:hidden;touch-action:none}
+canvas{display:block;width:100%;aspect-ratio:1/1;touch-action:none;cursor:crosshair}
+.canvas-hint{position:absolute;inset:0;display:grid;place-items:center;color:#c5b8a7;font-size:13px;pointer-events:none;transition:opacity .2s}.canvas-hint span{background:#fffdf0d9;padding:8px 13px;border-radius:999px}
+.controls{display:flex;gap:9px;margin-top:13px}.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:800;font-size:13px;cursor:pointer;transition:transform .15s,filter .15s}.btn:hover{filter:brightness(1.04);transform:translateY(-1px)}.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}.primary{background:var(--orange);color:#2c2419;flex:1}.secondary{background:#f2eee7;color:#50483e}
+.side-panel{display:flex;flex-direction:column;gap:15px}.target{background:linear-gradient(135deg,#fff1d9,#ffe0b0);border-radius:16px;padding:17px;text-align:center}.target label{display:block;color:#a65a1c;text-transform:uppercase;font-size:10px;letter-spacing:2px;font-weight:900}.target h2{margin:7px 0 0;font-size:clamp(23px,3vw,31px);color:#234737;letter-spacing:-1px}.target p{margin:5px 0 0;color:#8b6946;font-size:12px}
+.status{display:flex;align-items:center;gap:8px;color:#6f6b62;font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#d49a36;box-shadow:0 0 0 4px #d49a361c}.dot.ready{background:#35a36d;box-shadow:0 0 0 4px #35a36d20}.dot.error{background:#d94b3d}
+.guess-box{background:#f8f5ef;border-radius:15px;padding:14px;min-height:115px}.guess-title{font-size:10px;text-transform:uppercase;letter-spacing:1.6px;color:#8c8578;font-weight:900}.guess-main{font-size:22px;font-weight:900;color:#194b39;margin:8px 0 2px}.guess-sub{font-size:11px;color:#8b857a}.bars{display:grid;gap:7px;margin-top:12px}.bar-row{display:grid;grid-template-columns:90px 1fr 35px;gap:7px;align-items:center;font-size:11px;color:#635f56}.track{height:7px;background:#e9e3d9;border-radius:99px;overflow:hidden}.fill{height:100%;background:var(--orange);border-radius:99px;width:0}
+.scoreline{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:13px}.scoreline span{font-size:11px;color:#8b857a}.scoreline strong{font-size:23px;color:#174936;font-variant-numeric:tabular-nums}
+.footer{display:flex;justify-content:space-between;gap:14px;align-items:center;margin-top:18px;color:#8a8378;font-size:10px}.footer a{color:#9b5a20;text-decoration:none;font-weight:800}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;background:#173d30;color:white;padding:12px 18px;border-radius:999px;font-weight:800;font-size:13px;transition:.2s;pointer-events:none;box-shadow:0 8px 30px #0002}.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:760px){body{padding:9px;align-items:flex-start}.app{border-radius:20px}.top{padding:14px 16px}.pill{font-size:10px}.game{grid-template-columns:1fr}.side-panel{display:grid;grid-template-columns:1fr 1fr}.target,.guess-box{min-height:120px}.scoreline,.status{grid-column:1/-1}.footer{flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top"><div class="brand"><div class="brand-mark">✳</div><div>ROHANS WEB<small>Christmas games</small></div></div><div class="pill">QUICK, DRAW! · HOLIDAY EDITION</div></header>
+<main>
+<section class="intro"><div class="eyebrow">A little Christmas doodle challenge</div><h1>Christmas Quick, Draw!</h1><p>Can the drawing AI recognise your festive doodle before the timer runs out?</p></section>
+<section class="game">
+<div class="draw-panel">
+<div class="draw-head"><strong>Your drawing</strong><div class="timer" id="timer">20:00</div></div>
+<div class="canvas-wrap"><canvas id="canvas" width="560" height="560" aria-label="Drawing canvas"></canvas><div class="canvas-hint" id="hint"><span>Draw your festive picture here</span></div></div>
+<div class="controls"><button class="btn secondary" id="clear">Clear</button><button class="btn primary" id="next" disabled>Next drawing</button></div>
+</div>
+<aside class="side-panel">
+<div class="target"><label>Draw this</label><h2 id="prompt">Loading…</h2><p id="roundLabel">Getting the AI ready</p></div>
+<div class="guess-box"><div class="guess-title">The AI thinks it's…</div><div class="guess-main" id="guess">Loading model</div><div class="guess-sub" id="confidence">Connecting to the drawing model</div><div class="bars" id="bars"></div></div>
+<div class="status"><i class="dot" id="dot"></i><span id="status">Loading Quick Draw model…</span></div>
+<div class="scoreline"><div><span>YOUR SCORE</span><br><strong id="score">0</strong></div><div style="text-align:right"><span>ROUND</span><br><strong id="round">1</strong></div></div>
+</aside>
+</section>
+<div class="footer"><span>Powered by TensorFlow.js + a 345-class model trained on Google’s Quick, Draw! dataset.</span><a href="https://github.com/googlecreativelab/quickdraw-dataset" target="_blank" rel="noreferrer">About the real dataset ↗</a></div>
+</main></div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+const MODEL_URL='https://cdn.jsdelivr.net/gh/yining1023/doodleNet@master/model-tfjs/model.json';
+const LABELS_URL='https://cdn.jsdelivr.net/gh/yining1023/doodleNet@master/model-tfjs/class_names.txt';
+const rounds=[
+ {name:'Christmas tree',label:'tree'},{name:'Snowman',label:'snowman'},
+ {name:'Christmas star',label:'star'},{name:'Snowflake',label:'snowflake'},
+ {name:'Christmas stocking',label:'sock'},{name:'Christmas jumper',label:'sweater'},
+ {name:'Christmas candle',label:'candle'},{name:'Christmas fireplace',label:'fireplace'},
+ {name:'Christmas cookie',label:'cookie'},{name:'Christmas angel',label:'angel'},
+ {name:'Christmas moon',label:'moon'},{name:'Christmas present',label:'house'}
+];
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+const $=id=>document.getElementById(id);
+let model=null,labels=[],drawing=false,hasInk=false,score=0,roundIndex=0,timeLeft=20,roundEnded=false,timerId=null,guessTimer=null,lastGuess=0;
+function blank(){ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#17231e';ctx.lineWidth=17;hasInk=false;$('hint').style.opacity='1';}
+function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1800)}
+function setStatus(msg,state=''){ $('status').textContent=msg;$('dot').className='dot '+state; }
+function startRound(){roundEnded=false;timeLeft=20;$('timer').textContent='20:00';$('next').disabled=true;$('round').textContent=roundIndex+1;$('roundLabel').textContent='Round '+(roundIndex+1)+' · 20 seconds';$('prompt').textContent=rounds[roundIndex%rounds.length].name; $('guess').textContent='I’m watching…';$('confidence').textContent='Start drawing and I’ll make a guess';$('bars').innerHTML='';blank();clearInterval(timerId);timerId=setInterval(()=>{if(roundEnded)return;timeLeft--; $('timer').textContent='00:'+String(timeLeft).padStart(2,'0');if(timeLeft<=0)endRound(false)},1000);}
+function endRound(won){if(roundEnded)return;roundEnded=true;clearInterval(timerId);$('next').disabled=false;if(won){score+=1;$('score').textContent=score;$('guess').textContent='I got it!';$('confidence').textContent='That’s the one — great drawing!';toast('Nice one! +1 point');}else{$('guess').textContent='Time’s up!';$('confidence').textContent='The answer was '+rounds[roundIndex%rounds.length].name;$('next').textContent='Next drawing';}}
+function pointerPos(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}}
+canvas.addEventListener('pointerdown',e=>{if(!model||roundEnded)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);drawing=true;const p=pointerPos(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+.1,p.y+.1);ctx.stroke();hasInk=true;$('hint').style.opacity='0';scheduleGuess()});
+canvas.addEventListener('pointermove',e=>{if(!drawing||roundEnded)return;e.preventDefault();const p=pointerPos(e);ctx.lineTo(p.x,p.y);ctx.stroke();scheduleGuess()});
+function stopDraw(){drawing=false;ctx.closePath();if(hasInk)scheduleGuess(true)}
+canvas.addEventListener('pointerup',stopDraw);canvas.addEventListener('pointercancel',stopDraw);canvas.addEventListener('lostpointercapture',stopDraw);
+function scheduleGuess(force=false){if(guessTimer)clearTimeout(guessTimer);guessTimer=setTimeout(()=>predict(),force?100:450)}
+function imageTensor(){const temp=document.createElement('canvas');temp.width=28;temp.height=28;const t=temp.getContext('2d');t.fillStyle='#fff';t.fillRect(0,0,28,28);t.drawImage(canvas,0,0,28,28);const px=t.getImageData(0,0,28,28).data;const values=new Float32Array(784);for(let i=0;i<784;i++)values[i]=(255-px[i*4])/255;return tf.tensor4d(values,[1,28,28,1]);}
+async function predict(){if(!model||!hasInk||roundEnded)return;const now=Date.now();if(now-lastGuess<250)return;lastGuess=now;let input,out;try{input=imageTensor();out=model.predict(input);const probs=await out.data();const top=Array.from(probs).map((p,i)=>({label:labels[i]||('class '+i),p})).sort((a,b)=>b.p-a.p).slice(0,4);const target=rounds[roundIndex%rounds.length].label;const match=top.find(x=>x.label===target);const best=top[0];$('guess').textContent=best?best.label.replaceAll('_',' '):'…';$('confidence').textContent=best?Math.round(best.p*100)+'% confidence · top guesses':'Keep drawing';$('bars').innerHTML=top.slice(0,3).map(x=>'<div class="bar-row"><span>'+x.label.replaceAll('_',' ')+'</span><div class="track"><div class="fill" style="width:'+Math.round(x.p*100)+'%"></div></div><b>'+Math.round(x.p*100)+'%</b></div>').join('');if(match&&match.p>.22)endRound(true);}catch(e){console.error(e);setStatus('The model could not read that drawing','error')}finally{if(input)input.dispose();if(out)out.dispose();}}
+$('clear').addEventListener('click',()=>{if(roundEnded)return;blank();$('guess').textContent='I’m watching…';$('confidence').textContent='Draw the shape and I’ll guess';$('bars').innerHTML=''});
+$('next').addEventListener('click',()=>{roundIndex++;$('next').textContent='Next drawing';startRound()});
+async function init(){blank();try{setStatus('Loading the 345-class drawing model…');await tf.ready();const loaded=await Promise.all([tf.loadLayersModel(MODEL_URL),fetch(LABELS_URL).then(r=>{if(!r.ok)throw new Error('Could not load model labels');return r.text()})]);model=loaded[0];labels=loaded[1].trim().split(/\r?\n/);setStatus('AI ready · drawings stay on this device','ready');startRound();}catch(e){console.error(e);$('guess').textContent='Model unavailable';$('confidence').textContent='Please refresh and try again';setStatus('Could not load the AI model. Check your connection.','error')}}
+init();
+})();
+</script>
+</body>
+</html>
