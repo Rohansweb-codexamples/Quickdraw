@@ -102,6 +102,9 @@ async function loadBrain(){
   console.error("Local drawing model failed:",error);
   status("Couldn't load the free drawing model. Check your connection and refresh.");
   $("start").disabled=true;
+ }finally{
+  // The full-screen splash must be dismissed on both success and failure.
+  $("loading").classList.add("hidden");
  }
 }
 function resize(){
