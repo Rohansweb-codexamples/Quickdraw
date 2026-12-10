@@ -57,7 +57,7 @@ button{font:900 16px Nunito;border:0;cursor:pointer;touch-action:manipulation}.p
  <div class="intro-card">
   <div class="intro-art"><img src="assets/splashscreen-image.svg" alt="Christmas Quick Draw illustration"></div>
   <div class="intro-copy"><h1>Christmas<br><span style="color:#ffd447">Quick Draw!</span></h1><p>Can you sketch festive things before Robby the drawing robot figures them out? Draw fast, make it clear, and see what the machine thinks!</p><button class="primary" id="start">LET'S DRAW</button>
-<div id="modelStatus" style="margin:18px auto 0;max-width:390px;background:#003e2d66;padding:12px;border:1px solid #ffffff55;border-radius:14px;font-weight:800">Loading Google Quick, Draw! examples…</div><div class="small-note">5 festive rounds · 20 seconds each · Works with mouse, pen or touch</div> · 20 seconds each · Works with mouse, pen or touch</div></div>
+<div id="modelStatus" style="margin:18px auto 0;max-width:390px;background:#003e2d66;padding:12px;border:1px solid #ffffff55;border-radius:14px;font-weight:800">Loading Google Quick, Draw! examples…</div><div class="small-note">5 festive rounds · 20 seconds each · Works with mouse, pen or touch<br>Artwork: Google Santa Tracker (CC BY). Adapted for Rohan’s Web.</div></div></div>
  </div>
 </section>
 <section class="screen" id="game">
@@ -82,7 +82,7 @@ const prompts=[
  {name:"Christmas star",target:"star"}
 ];
 const DATA_URL="https://storage.googleapis.com/quickdraw_dataset/full/simplified/";
-const SAMPLE_LIMIT=900, RANGE_BYTES=4*1024*1024;
+const SAMPLE_LIMIT=80;
 let examples=new Map(),round=0,remaining=20,tick=null,predictTick=null;
 let strokes=[],activeStroke=null,isDrawing=false,tool="pen",recognitionBusy=false,roundRecognized=false,lastStrokeAt=0;
 let canvas=$("draw"),ctx=canvas.getContext("2d"),roundResults=[];
@@ -101,38 +101,46 @@ function renderVector(drawing, targetCanvas){
 }
 async function fetchCategory(category){
  if(examples.has(category))return examples.get(category);
- // Use Google's JSON API media endpoint: unlike the public XML/object URL,
- // this endpoint supports browser CORS without requiring a project API key.
+ // Keep the download small: the full Google category files contain many thousands
+ // of sketches. We only need a small local comparison set for this round.
  const objectName="full/simplified/"+category+".ndjson";
  const url="https://storage.googleapis.com/storage/v1/b/quickdraw_dataset/o/"+encodeURIComponent(objectName)+"?alt=media";
- status("Loading Google's "+category+" drawing examples…");
- const response=await fetch(url);
- if(!response.ok)throw Error("Google drawing data unavailable ("+response.status+")");
+ status("Getting a small sample of Google's "+category+" drawings…");
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),20000);
  const collected=[];
  const decoder=new TextDecoder();
  let pending="";
  const consume=(chunk)=>{
   pending+=chunk;
-  const lines=pending.split(/\r?\n/);pending=lines.pop()||"";
+  const lines=pending.split(/\\r?\\n/);pending=lines.pop()||"";
   for(const line of lines){
    if(collected.length>=SAMPLE_LIMIT)break;
    if(!line.trim())continue;
    try{const row=JSON.parse(line);if(row.word===category&&row.recognized&&Array.isArray(row.drawing))collected.push(row.drawing)}catch{}
   }
  };
- if(response.body&&response.body.getReader){
-  const reader=response.body.getReader();
-  while(collected.length<SAMPLE_LIMIT){
-   const {done,value}=await reader.read();if(done)break;
-   consume(decoder.decode(value,{stream:true}));
+ try{
+  const response=await fetch(url,{signal:controller.signal,mode:"cors"});
+  if(!response.ok)throw Error("Google drawing data unavailable ("+response.status+")");
+  if(response.body&&response.body.getReader){
+   const reader=response.body.getReader();
+   while(collected.length<SAMPLE_LIMIT){
+    const {done,value}=await reader.read();if(done)break;
+    consume(decoder.decode(value,{stream:true}));
+   }
+   if(collected.length>=SAMPLE_LIMIT)await reader.cancel();
+   consume(decoder.decode());
+  }else{
+   const body=await response.text();consume(body);
+   if(pending.trim()&&collected.length<SAMPLE_LIMIT){try{const row=JSON.parse(pending);if(row.word===category&&row.recognized&&Array.isArray(row.drawing))collected.push(row.drawing)}catch{}}
   }
-  if(collected.length>=SAMPLE_LIMIT)await reader.cancel();
-  consume(decoder.decode());
- }else{
-  const body=await response.text();consume(body);if(pending.trim()&&collected.length<SAMPLE_LIMIT){try{const row=JSON.parse(pending);if(row.word===category&&row.recognized&&Array.isArray(row.drawing))collected.push(row.drawing)}catch{}}
- }
- if(collected.length<40)throw Error("Google returned only "+collected.length+" usable "+category+" examples");
- examples.set(category,collected);return collected;
+  if(collected.length<20)throw Error("Only "+collected.length+" usable "+category+" drawings arrived");
+  examples.set(category,collected);return collected;
+ }catch(error){
+  if(error.name==="AbortError")throw Error("Google's "+category+" sample took too long to download. Please try again.");
+  throw error;
+ }finally{clearTimeout(timeout)}
 }
 async function loadRoundData(){
  const target=prompts[round].target;
