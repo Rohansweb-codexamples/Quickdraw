@@ -148,6 +148,19 @@ async function loadRoundData(){
  }
 }
 let currentData=null;
+let lastSpokenGuess="";
+function robbySpeak(message){
+ if(!("speechSynthesis" in window))return;
+ try{
+  window.speechSynthesis.cancel();
+  const voice=new SpeechSynthesisUtterance(message);
+  voice.rate=0.92;voice.pitch=1.08;voice.volume=1;
+  const voices=window.speechSynthesis.getVoices();
+  const preferred=voices.find(v=>/^en(-|_)?(GB|US)/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
+  if(preferred)voice.voice=preferred;
+  window.speechSynthesis.speak(voice);
+ }catch(error){console.warn("Robby voice:",error)}
+}
 function resize(){
  const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
  const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;
@@ -215,8 +228,9 @@ async function predict(){
   const positive=best(pos),negative=best(neg),margin=positive-negative;
   $("bubble").innerHTML='ROBBY IS COMPARING GOOGLE DRAWINGS<strong>'+Math.round(positive*100)+'% tree match</strong>';
   if(positive>.28&&margin>.045){
-   roundRecognized=true;$("bubble").innerHTML='THAT LOOKS LIKE…<strong>'+escapeHtml(prompts[round].name)+'!</strong>';
-   $("elfMessage").textContent="You did it! Your drawing matches Google's real drawing examples!";
+   roundRecognized=true;$("bubble").innerHTML='I THINK I KNOW!<strong>'+escapeHtml(prompts[round].name)+'!</strong>';
+   $("elfMessage").textContent="Robby has a guess! Listen to what he thinks you drew.";
+   if(lastSpokenGuess!==prompts[round].name){lastSpokenGuess=prompts[round].name;robbySpeak("I think that's a "+prompts[round].name+"!");}
   }else{
    $("elfMessage").textContent=negative>positive?"That looks a bit like rain. Add the shape's key details!":"Keep adding clear details so it matches more examples.";
   }
@@ -225,7 +239,8 @@ async function predict(){
 }
 async function startRound(){
  clearInterval(tick);clearInterval(predictTick);clearBoard();remaining=20;currentData=null;
- const p=prompts[round];$("prompt").textContent=p.name;$("roundLabel").textContent="ROUND "+(round+1)+" / 5";$("timer").textContent=remaining;$("timer").classList.remove("low");
+ const p=prompts[round];lastSpokenGuess="";$("prompt").textContent=p.name;$("roundLabel").textContent="ROUND "+(round+1)+" / 5";$("timer").textContent=remaining;$("timer").classList.remove("low");
+ robbySpeak("Round "+(round+1)+". Draw a "+p.name+".");
  $("bubble").innerHTML='ROBBY IS GETTING READY<strong>Loading examples…</strong>';$("elfMessage").textContent="I'm finding real drawings from Google's dataset!";
  screen("game");requestAnimationFrame(resize);
  const data=await loadRoundData();
@@ -238,6 +253,7 @@ async function startRound(){
 function finishRound(){
  clearInterval(tick);clearInterval(predictTick);
  const p=prompts[round],copy=document.createElement("canvas");copy.width=canvas.width;copy.height=canvas.height;copy.getContext("2d").drawImage(canvas,0,0);
+ if(!roundRecognized){$("bubble").innerHTML='ROBBY’S GUESS<strong>I'm not sure!</strong>';robbySpeak("Hmm. I'm not sure what that is. I was looking for a "+p.name+".");}
  roundResults.push({name:p.name,recognized:roundRecognized,image:copy.toDataURL()});
  if(round<4){round++;setTimeout(startRound,1100)}else showResults();
 }
