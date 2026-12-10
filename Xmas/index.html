@@ -101,14 +101,37 @@ function renderVector(drawing, targetCanvas){
 }
 async function fetchCategory(category){
  if(examples.has(category))return examples.get(category);
- const url=DATA_URL+encodeURIComponent(category)+".ndjson";
+ // Use Google's JSON API media endpoint: unlike the public XML/object URL,
+ // this endpoint supports browser CORS without requiring a project API key.
+ const objectName="full/simplified/"+category+".ndjson";
+ const url="https://storage.googleapis.com/storage/v1/b/quickdraw_dataset/o/"+encodeURIComponent(objectName)+"?alt=media";
  status("Loading Google's "+category+" drawing examples…");
- let response=await fetch(url,{headers:{Range:"bytes=0-"+(RANGE_BYTES-1)}});
+ const response=await fetch(url);
  if(!response.ok)throw Error("Google drawing data unavailable ("+response.status+")");
- const text=await response.text();
- const lines=text.split(/\r?\n/);const collected=[];
- for(const line of lines){if(collected.length>=SAMPLE_LIMIT)break;if(!line.trim())continue;try{const row=JSON.parse(line);if(row.word===category&&row.recognized&&Array.isArray(row.drawing))collected.push(row.drawing)}catch{}}
- if(collected.length<40)throw Error("Not enough "+category+" examples were received");
+ const collected=[];
+ const decoder=new TextDecoder();
+ let pending="";
+ const consume=(chunk)=>{
+  pending+=chunk;
+  const lines=pending.split(/\r?\n/);pending=lines.pop()||"";
+  for(const line of lines){
+   if(collected.length>=SAMPLE_LIMIT)break;
+   if(!line.trim())continue;
+   try{const row=JSON.parse(line);if(row.word===category&&row.recognized&&Array.isArray(row.drawing))collected.push(row.drawing)}catch{}
+  }
+ };
+ if(response.body&&response.body.getReader){
+  const reader=response.body.getReader();
+  while(collected.length<SAMPLE_LIMIT){
+   const {done,value}=await reader.read();if(done)break;
+   consume(decoder.decode(value,{stream:true}));
+  }
+  if(collected.length>=SAMPLE_LIMIT)await reader.cancel();
+  consume(decoder.decode());
+ }else{
+  const body=await response.text();consume(body);if(pending.trim()&&collected.length<SAMPLE_LIMIT){try{const row=JSON.parse(pending);if(row.word===category&&row.recognized&&Array.isArray(row.drawing))collected.push(row.drawing)}catch{}}
+ }
+ if(collected.length<40)throw Error("Google returned only "+collected.length+" usable "+category+" examples");
  examples.set(category,collected);return collected;
 }
 async function loadRoundData(){
@@ -230,7 +253,7 @@ $("start").onclick=()=>{round=0;roundResults=[];startRound()};
 $("again").onclick=()=>{round=0;roundResults=[];startRound()};
 window.addEventListener("resize",()=>{if($("game").classList.contains("active"))resize()});
 $("loading").classList.add("hidden");
-status("Google Quick, Draw! dataset selected. Examples load when you start.");
+status("Google Quick, Draw! data will load when you start.");
 })();
 </script>
 </body></html>
